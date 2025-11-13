@@ -1,0 +1,46 @@
+@startuml
+' Architecture / Component diagram for Hub Shared API
+skinparam componentStyle rectangle
+title Hub Shared API - Component Diagram
+
+actor Client
+
+package "API Layer" {
+  [Hub.Web.Api] as API
+}
+
+package "Business Layer" {
+  [Hub.Business] as Business
+  [Hub.Business.Salesforce] as Salesforce
+}
+
+package "Data Layer" {
+  [Hub.Data] as Data
+  [Hub.Data.Logs] as Logs
+  database "Primary Database" as DB
+}
+
+package "Background & Functions" {
+  [Hub.BackgroundService] as Background
+  [AutomationActionFunction] as Automation
+  [BulkActionFunction] as Bulk
+}
+
+[Core.Common] as Common
+[Hub.ARM] as ARM
+
+' Relationships
+Client --> API : HTTP/JSON (JWT)
+API --> Business : call services (IJobService, IUserService)
+Business --> Data : IRepository<T> / EF Core
+Data --> DB : persist / query
+Business --> Salesforce : async sync / REST API
+Business --> Background : publish domain events (Service Bus / Queue)
+Background --> Automation : trigger (scheduled / event-driven)
+API --> Logs : structured logs (Serilog)
+Data --> Logs : audit & persistence
+Background --> Logs : job & execution logs
+API ..> Common : shared DTOs, mappers, exceptions
+ARM ..> API : deployment templates
+
+@enduml

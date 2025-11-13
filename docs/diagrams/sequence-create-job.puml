@@ -1,0 +1,32 @@
+@startuml
+' Sequence diagram: Create Job (Client -> API -> Business -> Data -> Background)
+skinparam sequenceMessageAlign center
+title Create Job - Sequence Diagram
+
+actor Client
+participant "Hub.Web.Api\n(API Controller)" as API
+participant "JobService\n(Hub.Business)" as Service
+participant "JobRepository\n(Hub.Data)" as Repo
+database "Database" as DB
+participant "Event Queue\n(Service Bus / Queue)" as Queue
+participant "Hub.BackgroundService\n(Notification handler)" as Background
+participant "NotificationService" as Notif
+
+Client -> API : POST /api/jobs\nJobCreateDto (JWT)
+API -> API : Validate DTO, map to domain
+API -> Service : CreateAsync(dto, userId)
+Service -> Repo : AddAsync(JobEntity)
+Repo -> DB : INSERT Job
+DB --> Repo : JobEntity (with Id)
+Repo --> Service : persisted JobEntity
+Service -> Queue : Publish JobCreatedEvent{jobId, correlationId}
+Service --> API : JobDto (201 Created)\nLocation: /api/jobs/{id}
+API --> Client : 201 Created (JobDto)
+
+Queue -> Background : Deliver JobCreatedEvent
+Background -> Notif : SendJobPublishedEmail(jobId)
+Notif -> DB : INSERT NotificationLog
+Notif --> Background : OK
+Background --> Queue : ack
+
+@enduml
